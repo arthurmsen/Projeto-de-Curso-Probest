@@ -130,7 +130,7 @@ O PDF oficial tem 43 páginas, com referências na página 19 e apêndices a par
 | P01 | p. 13, tabela 7. Unidades de β, μ e p e comparação no mesmo treino. | Validado |
 | P02 | pp. 8 e 12, figura 2 e tabela 5. Corte UTC, empates, totais e contagens por variável. | Validado |
 | P03 | p. 6. Recortes com 644 e 3.746 medições e interseção de 325. | Validado |
-| P04 | README e reprodução em clone limpo. Conferência de main após merge manual. | Em validação |
+| P04 | Código público da p. 18. [PR #2](https://github.com/arthurmsen/Projeto-de-Curso-Probest/pull/2) integrado à [main em 551e8b1](https://github.com/arthurmsen/Projeto-de-Curso-Probest/commit/551e8b194e1ad72be4b4d8f7c9d10bc5fca14e04). Reprodução pós-merge conferida abaixo. | Validado |
 | P05 | Apêndices A–D nas pp. 20, 25, 29 e 32. Conferidas as 20 entidades nas cinco variáveis. | Validado |
 | P06 | Tabelas 5–12. Separação de parâmetros, médias, variâncias, cobertura e decisões. | Validado |
 | P07 | Figuras 1–18. Painéis adicionais nas pp. 32–43 e diagnósticos no corpo. | Validado |
@@ -145,3 +145,9 @@ O PDF oficial tem 43 páginas, com referências na página 19 e apêndices a par
 | P16 | p. 18. Declaração de uso de IA, fonte externa e código. | Validado |
 
 Em ambiente virtual novo, a reprodução dos 17 CSVs coincidiu byte a byte com os resultados anteriores. Os 27 testes passaram. O PDF oficial compilou com zero erros e zero avisos e a inspeção encontrou 33 tabelas e 18 figuras, sem referências indefinidas. O main.tex inclui resolucao.tex, que organiza os arquivos de análise e os apêndices. Os textos e os recursos completos permanecem no Overleaf.
+
+### P04 — verificação da versão pública em 20/12/2026
+
+O endereço da capa e da página 18 permite clonar a main sem autenticação. Os dez módulos Python, sete arquivos de testes, README.md, requirements.txt e PROGRESSO.md obtidos publicamente coincidiram byte a byte com o commit 551e8b1. O enunciado e o CSV de entrada permanecem fora do Git.
+
+Em um clone limpo desse commit, usamos o ambiente virtual da reprodução anterior, conferido com pip check, e o CSV externo identificado pelo SHA-256 desta matriz. Executamos a sequência do README, incluindo a exportação dos complementos. Os 27 testes passaram e os 17 CSVs gerados tiveram SHA-256 idêntico ao das respectivas referências locais. Com isso, as 16 tarefas da Fase III estão validadas.
