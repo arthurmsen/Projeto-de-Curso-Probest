@@ -24,6 +24,13 @@ def fmt(value, digits=2):
     return f"{value:.{digits}f}".replace(".", ",")
 
 
+def number(x, precision=8):
+    mantissa, marker, power = f"{x:.{precision}g}".partition("e")
+    if marker:
+        return "$" + mantissa.replace(".", "{,}") + r"\times 10^{" + str(int(power)) + "}$"
+    return mantissa.replace(".", ",")
+
+
 def table(headers, rows, *, caption=None, label=None):
     if any(len(row) != len(headers) for row in rows):
         raise ValueError("Quantidade de células incompatível")
@@ -143,8 +150,6 @@ def main():
     parameters, estimates = [], []
     for label,r in zip(labels,global_rows.itertuples()):
         first, second = (r.mu,r.tau2) if r.unit=='s' else (r.a,r.b)
-        def number(x):
-            return f"{x:.8g}".replace(".",",")
         parameters.append([label,number(r.fixed),number(first),number(second)])
         estimates.append([label,number(r.mle),number(r.estimate),number(r.delta),
                           f"[{number(r.ci_low)}, {number(r.ci_high)}]"])
@@ -368,7 +373,7 @@ def supplement():
         loss = diag.loc[client,'packet_loss_percent']
         mass = diag.loc[client,'rtt_download_sec'].negative_mass
         rows.append([client, fmt(100*mass), fmt(100*loss.raw_zero), fmt(100*loss.zero),
-                     f'{loss.model_zero:.2e}', fmt(loss.dispersion)])
+                     number(loss.model_zero, 3), fmt(loss.dispersion)])
     support = table(['Cliente',r'RTT DL $<0$ (\%)',r'Brutos (\%)',r'Discretos (\%)',
                      r'$P(X=0)$','Dispersão'], rows, caption="Diagnóstico dos ajustes integrais.", label="tab:support")
     rows = []

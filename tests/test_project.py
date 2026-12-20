@@ -137,3 +137,7 @@ class EditorialTests(unittest.TestCase):
         self.assertIn("github.com/arthurmsen/Projeto-de-Curso-Probest", text)
         self.assertIn("github.com/PhelHilha/probest-ndt-2026", text)
         self.assertNotIn("/share#", text)
+
+    def test_scientific(self):
+        from ExportReport import number
+        self.assertEqual(number(2.89e-23), r"$2{,}89\times 10^{-23}$")
