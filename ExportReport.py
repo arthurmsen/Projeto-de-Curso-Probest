@@ -229,5 +229,121 @@ Código do projeto: \url{https://github.com/arthurmsen/Projeto-de-Curso-Probest}
     archive(Data.OUT/"overleaf.zip", files)
 
 
+def verify_run(ref, run):
+    if any(ref[k] != run[k] for k in ('sha256', 'cutoff')):
+        raise ValueError('Entrada ou corte divergente')
+
+
+def supplement():
+    import Temporal
+    import Diagnostics
+    import PriorSensitivity
+    import LrtSensitivity
+
+    def digest(path):
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    ref = json.loads((Data.OUT/'split.json').read_text())
+    check_source(ref['sha256'])
+    target = Data.OUT/'suplemento'
+    target.mkdir(exist_ok=True)
+
+    def verify():
+        _, test = Data.split_chronological(Data.load())
+        verify_run(ref, dict(sha256=digest(Data.CSV), cutoff=str(test.timestamp.min())))
+
+    verify()
+    for module in (Temporal, Diagnostics, PriorSensitivity, LrtSensitivity):
+        module.main()
+        verify()
+    files = [Data.OUT/name for name in ('temporal.csv','diagnostics.csv','priors.csv','lrt_sensitivity.csv')]
+    figure = target/'temporal.pdf'
+    shutil.copyfile(Data.ROOT/'graficos_bayes'/figure.name, figure)
+    diag = pd.read_csv(files[1]).set_index(['entity','variable'])
+    priors = pd.read_csv(files[2]).set_index(['entity','variable','scenario'])
+    tests = pd.read_csv(files[3]).set_index(['family','window'])
+
+    def fmt(x, digits=2):
+        return f'{x:.{digits}f}'.replace('.', ',')
+
+    rows = []
+    for client in Temporal.CLIENTS:
+        base, empirical = [priors.loc[client,'download_throughput_bps',s] for s in ('base','empirical')]
+        rows.append([client, fmt(base.pred_mean), fmt(empirical.pred_mean), fmt(base.test_mean),
+                     fmt(100*base.coverage,1), fmt(100*empirical.coverage,1)])
+    forecasts = table(['Cliente','Base','Empírica','Observada',r'Cob. base (\%)',r'Cob. emp. (\%)'],rows)
+    rows = []
+    for client in Temporal.CLIENTS:
+        loss = diag.loc[client,'packet_loss_percent']
+        mass = diag.loc[client,'rtt_download_sec'].negative_mass
+        rows.append([client, fmt(100*mass), fmt(100*loss.raw_zero), fmt(100*loss.zero),
+                     f'{loss.model_zero:.2e}', fmt(loss.dispersion)])
+    support = table(['Cliente',r'RTT DL negativo (\%)',r'Zeros brutos (\%)',r'Zeros discretos (\%)',
+                     r'$P(X=0)$ binomial','Dispersão'], rows)
+    rows = []
+    for key, label in [('full','Inteira'), ('first','Primeira metade'), ('last','Segunda metade'),
+                       ('common','Servidores comuns')]:
+        g, n = tests.loc['Gamma',key], tests.loc['Normal',key]
+        rows.append([label, f'{n.nA}/{n.nB}',fmt(g.difference),fmt(g.W),fmt(n.difference),fmt(n.W),fmt(n.p,3)])
+    windows = table(['Janela','A/B',r'$\Delta$ Mbps',r'$W$ vazão',r'$\Delta$ ms',r'$W$ RTT',r'$p$ RTT'],rows)
+    source = r"""
+\newcommand{\serieNDT}{
+\paragraph{Vazão ao longo do mês.}
+A linha vertical marca o corte de 23/08 às 08:51:33 UTC. Cada ponto resume a parte do dia
+pertencente à respectiva janela. As faixas mostram os quartis e as lacunas indicam dias sem dados.
+Perto de 22/08, a mediana de download sobe no client08 e cai no client11. O client13 mantém
+um patamar próximo de 600 Mbps. Essas mudanças aparentes motivam a análise dos erros de previsão.
+\par\noindent\includegraphics[width=\linewidth]{temporal.pdf}\par}
+\newcommand{\diagnosticoNDT}{
+\paragraph{Limites dos modelos na amostra completa.}
+A Normal ajustada atribui probabilidade a tempos negativos. Para a perda, comparamos
+a frequência de zeros antes e depois da conversão para mil pacotes com a probabilidade
+binomial de zero (em fração). A dispersão divide a variância amostral das contagens pela
+variância binomial ajustada.
+""" + support + r"""
+O arredondamento aumenta a frequência de zeros. Mesmo os zeros brutos do client11 são
+muito mais frequentes que o previsto. A heterogeneidade entre medições pode contribuir
+para a dispersão excessiva.
+\paragraph{Sensibilidade às distribuições a priori.}
+Em cada cliente, usamos apenas o treino dos demais clientes, com pesos iguais, para
+estimar por momentos uma Normal para as médias de RTT, uma Beta para as proporções
+de perda e uma Gamma para as taxas estimadas de vazão. Mantivemos a variância do RTT
+e a forma da Gamma do treino do cliente analisado. Este Bayes empírico trata os
+hiperparâmetros estimados como fixos e omite sua incerteza. A tabela compara médias
+de download (Mbps) e cobertura dos intervalos preditivos de 95\% no teste.
+""" + forecasts + r"""
+Nos três casos, a previsão muda menos de 0,2 Mbps. No client11, ambas as previsões
+excedem a média observada em mais de 530 Mbps. A mudança temporal é compatível com
+esse erro persistente sob as duas escolhas de prior.\par}
+\newcommand{\janelasNDT}{
+\paragraph{Sensibilidade ao período observado.}
+Dividimos o teste em metades de mesma duração e mantivemos a calibração do treino.
+As diferenças seguem a ordem A menos B. A/B indica os tamanhos amostrais.
+""" + windows + r"""
+Para vazão, todos os valores de $W$ excedem o crítico de 6,63 a 1\%.
+Para RTT, a diferença continua positiva, mas só a janela inteira e sua restrição
+a servidores comuns rejeitam a igualdade a 5\%, e nenhuma rejeita a 1\%.
+As metades têm menos observações. A restrição conserva todas as medições e admite
+pesos diferentes por servidor. Os recortes se sobrepõem e a dependência temporal
+limita a leitura dos valores-p nominais.\par}
+\newcommand{\creditoNDT}{O Codex também auxiliou no brainstorming e na implementação dos
+diagnósticos temporais e das análises de sensibilidade. A discussão tomou como referência
+a \href{https://github.com/PhelHilha/probest-ndt-2026/tree/2efce44}{análise pública de
+PhelHilha} sobre mudanças temporais, suporte dos modelos e priors. Recalculamos os
+resultados com os dados da disciplina e o corte cronológico deste trabalho.}
+"""
+    tex = target/'complementos.tex'
+    tex.write_text(source,encoding='utf-8')
+    manifest = dict(ref, files={f.name:digest(f) for f in [*files,figure,tex,Data.OUT/'full.csv',
+                                                         Data.OUT/'predictions.csv',Data.OUT/'lrt.csv']})
+    (target/'manifest.json').write_text(json.dumps(manifest,indent=2),encoding='utf-8')
+
+
 if __name__ == "__main__":
-    main()
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--supplement', action='store_true')
+    if parser.parse_args().supplement:
+        supplement()
+    else:
+        main()

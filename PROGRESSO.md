@@ -2,9 +2,9 @@
 
 ## Fase II — auditoria do conjunto fornecido
 
-Dos 49 requisitos auditados, 48 estão validados. A única pendência é a equivalência entre o CSV disponível e o arquivo citado no enunciado (D01). A validação dos cálculos considera o arquivo identificado pelo SHA-256 abaixo e as hipóteses declaradas.
+Todos os 49 requisitos auditados estão validados. O integrante que baixou o arquivo confirmou que a professora disponibilizou `ndt_tests_corrigido.csv` junto às instruções do trabalho no Google Classroom. O enunciado cita `ndt_tests_tratado.csv`. A validação de D01 se baseia na procedência informada e na integridade do arquivo utilizado, sem presumir que as duas versões sejam idênticas. A validação dos cálculos considera o arquivo identificado pelo SHA-256 abaixo e as hipóteses declaradas.
 
-O [repositório público](https://github.com/arthurmsen/Projeto-de-Curso-Probest) indicado no relatório contém a implementação das duas partes na [branch coe241-fase2](https://github.com/arthurmsen/Projeto-de-Curso-Probest/tree/a6d0801). O [PR #1](https://github.com/arthurmsen/Projeto-de-Curso-Probest/pull/1) propõe a integração à main.
+O [PR #1](https://github.com/arthurmsen/Projeto-de-Curso-Probest/pull/1) foi integrado à [main em 590ebec](https://github.com/arthurmsen/Projeto-de-Curso-Probest/tree/590ebece8c3d0b277d3cb70bc7c07ac30b4726d0). O endereço indicado em `ia.tex` para as duas partes permite acesso público aos seis módulos Python e aos três arquivos de testes. Os nove arquivos obtidos sem autenticação coincidiram byte a byte com os respectivos arquivos desse commit.
 
 | Evidência | Escopo e resultado |
 |---|---|
@@ -58,7 +58,7 @@ Estados disponíveis: Não iniciado, Em desenvolvimento, Implementado — aguard
 | ID / seção | Requisito | Arquivo responsável | Função/componente | Evidência de implementação | Resultado esperado | Estado atual | Dependências | Pendências |
 |---|---|---|---|---|---|---|---|---|
 | OBJ / 1 | Aplicar e interpretar EDA, MLE, Bayes e comparação | OL | Introdução e discussão | Overleaf, execução local e resultados/manifest.json | Interpretação de todas as etapas | Validado | Dados e resultados | Conferido na Fase II |
-| D01 / 2 | Identificar arquivo e origem M-Lab NDT | README; OL | Entrada e proveniência | SHA-256 de ndt_tests_corrigido.csv reconferido com o manifesto, 7.087 registros, 13 clientes e 7 servidores | Execução com arquivo identificado e origem registrada | Em validação | CSV fornecido | Falta ndt_tests_tratado.csv para comparar os conteúdos ou uma confirmação de origem da versão corrigida |
+| D01 / 2 | Identificar arquivo e origem M-Lab NDT | resultados/split.json e OL | Entrada e proveniência | O relatório e os scripts originais de Arthur (a9c91d7 e 7f90aa9) identificam `ndt_tests_corrigido.csv`. SHA-256 igual ao manifesto, 7.087 registros, 13 clientes, 7 servidores, 4.960 registros de treino e 2.127 de teste | Execução com arquivo identificado e origem registrada | Validado | CSV fornecido pela professora no Classroom | Procedência confirmada pelo integrante que baixou o arquivo. Divergência de nome registrada acima. |
 | D02 / 2 | Cinco variáveis, unidades, IDs e horário | EDA.py; OL | load_and_clean_data | Data.py e descrição corrigida no Overleaf | Metadados e limpeza coerentes | Validado | D01 | Conferido na Fase II |
 | E01 / 3.1 | Média, mediana, variância, DP e quantis nas cinco variáveis | EDA.py | compute_series_stats | EDA.py, resultados_eda/ e sete figuras regeneradas | Estatísticas com unidades | Validado | D02 | Conferido na Fase II |
 | E02 / 3.1 | Justificar quantis de rede | OL | EDA | EDA.py, resultados_eda/ e sete figuras regeneradas | Justificativa orientada ao desempenho | Validado | E01 | Conferido na Fase II |
@@ -93,7 +93,7 @@ Estados disponíveis: Não iniciado, Em desenvolvimento, Implementado — aguard
 | R04 / 5.4 MLE | Parametrização, estimativas e diagnóstico | OL | Estimativa de Máxima Verossimilhança | Overleaf main.tex e complementos integrados | Tabelas/figuras rastreáveis a CSVs e PNGs | Validado | M01–M06 | Conferido na Fase II |
 | R05 / 5.4 Bayes | Priors, posteriores e preditivas com momentos | OL | Inferência Bayesiana | Overleaf main.tex e complementos integrados | Fórmulas e tabelas integradas à seção atual | Validado | B01–B06 | Conferido na Fase II |
 | R06 / 5.5 | Discussão MLE vs Bayes, teste, prior, limitações | OL | Discussão e Conclusão da Parte 1 | Overleaf main.tex e complementos integrados | Síntese interpretativa por família | Validado | B05–B06 | Conferido na Fase II |
-| R07 / 5.6 | Uso de IA e link do código | OL | Uso de IA e Link para o Código | Seção de IA no Overleaf e código público no PR #1 (Bayesian.py) | Ferramentas, uso efetivo e URL pública do código | Validado | Entrega Parte 1 | Disponibilidade verificada no GitHub |
+| R07 / 5.6 | Uso de IA e link do código | OL | Uso de IA e Link para o Código | Seção de IA no Overleaf e código público na main (Bayesian.py) | Ferramentas, uso efetivo e URL pública do código | Validado | Entrega Parte 1 | Acesso público verificado em 590ebec |
 | T00 / 6, itens 1–3 | Escolher dois clientes ou dois servidores e justificar via EDA | HypothesisTests.py; OL | Seleção homogênea; um teste por métrica | HypothesisTests.lrt, resultados/lrt.csv e testes.tex | Par, direção e contraste pré-especificados | Validado | E03; B03 | Ver limitações do modelo no relatório |
 | TG1 / 6.1.1 | Likelihood Gamma sob H0 | HypothesisTests.py; OL | Taxa comum em k comum | HypothesisTests.lrt, resultados/lrt.csv e testes.tex | LogL conjunta e estimativa k / média conjunta | Validado | T00; M01 | Ver limitações do modelo no relatório |
 | TG2 / 6.1.2 | Likelihood Gamma sob H1 | HypothesisTests.py; OL | Taxas por grupo em mesmo k | HypothesisTests.lrt, resultados/lrt.csv e testes.tex | LogL separada e taxas k / médias respectivas | Validado | TG1 | Ver limitações do modelo no relatório |
@@ -105,4 +105,18 @@ Estados disponíveis: Não iniciado, Em desenvolvimento, Implementado — aguard
 | TN4 / 6.2.4 | W observado, quantil crítico, valor-p e decisão RTT | HypothesisTests.py; OL | LRT Normal | HypothesisTests.lrt, resultados/lrt.csv e testes.tex | W, 1 gl, p, decisão e interpretação | Validado | TN3 | Ver limitações do modelo no relatório |
 | R08 / 6.3.1 | Responder todos os itens dos dois testes | OL | Parte 2 → Teste de Hipótese | Overleaf main.tex e complementos integrados | Dois testes, demonstrações, resultados e decisões | Validado | TG1–TG4; TN1–TN4 | Conferido na Fase II |
 | R09 / 6.3.2 | Discussão e conclusão dos testes, limitações | OL | Parte 2 → Discussão e Conclusão | Overleaf main.tex e complementos integrados | Efeito observado, inferência, seleção e premissas | Validado | R08 | Conferido na Fase II |
-| R10 / 6.3.3 | Uso de IA e link do código na segunda parte | OL | Parte 2 → uso de IA/código | Seção de IA no Overleaf e código público no PR #1 (HypothesisTests.py) | Descrição por parte com referência cruzada ou entrada dedicada | Validado | R07; R08 | Disponibilidade verificada no GitHub |
+| R10 / 6.3.3 | Uso de IA e link do código na segunda parte | OL | Parte 2 → uso de IA/código | Seção de IA no Overleaf e código público na main (HypothesisTests.py) | Descrição por parte com referência cruzada ou entrada dedicada | Validado | R07; R08 | Acesso público verificado em 590ebec |
+
+## Complementos opcionais após a Fase II
+
+Os 49 requisitos originais permanecem na matriz acima. Os complementos foram integrados à edição de 29 páginas do Overleaf. Usar o ambiente e os comandos de reprodução acima e, após gerar as previsões e testes, executar `python ExportReport.py --supplement`. Os arquivos produzidos ficam em resultados/. Enviar somente suplemento/complementos.tex e suplemento/temporal.pdf ao Overleaf. O main.tex já chama as macros de cada seção.
+
+| Tarefa | Evidência e escopo | Estado |
+|---|---|---|
+| 9 | Temporal.py e temporal.csv. Seis painéis na p. 12. Corte UTC, dias sem observações, contagens e médias conferidos. | Validado |
+| 10 | Diagnostics.py e diagnostics.csv. 42 diagnósticos conferidos diretamente no CSV. As 489 medições do client11 têm 23,72% de zeros brutos e 26,99% após discretização. P. 25. | Validado |
+| 11 | PriorSensitivity.py e priors.csv. 65 pares de cenários com treino comum. Comparação da base com predictions.csv e isolamento do futuro. P. 26. | Validado |
+| 12 | LrtSensitivity.py e lrt_sensitivity.csv. Oito recortes por modelo e janela no total. RTT nominal com p de 0,030, 0,074 e 0,199 na janela completa e metades. Os servidores comuns mantêm a amostra inteira. P. 28. | Validado |
+| 13 | ExportReport.py e suplemento/manifest.json. 21 testes aprovados. Repetição dos CSVs e comparação byte a byte de full.csv, predictions.csv, lrt.csv e split.json. PDF conferido com zero erros, zero avisos e uma ocorrência de Underfull hbox. | Validado |
+
+Os recortes exploratórios se sobrepõem. As estimativas empíricas usam o treino dos demais clientes e tratam seus hiperparâmetros como fixos. A procedência da discussão consta na seção de IA e fontes do relatório.

@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 import Data
+import MLE
 
 
 def diagnostics(frame: pd.DataFrame, full: pd.DataFrame) -> pd.DataFrame:
@@ -27,8 +28,29 @@ def diagnostics(frame: pd.DataFrame, full: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def verify_fits(frame, full):
+    """Recalcular os parâmetros usados pelo diagnóstico antes de exportar."""
+    for fit in full.itertuples():
+        if fit.variable not in Data.VARIABLES[2:] or fit.entity.startswith('server'):
+            continue
+        group = frame if fit.entity == 'ALL' else frame[frame.client == fit.entity]
+        x = group[fit.variable].dropna().to_numpy()
+        if fit.variable.startswith('rtt'):
+            params = MLE.fit_normal_mle(x)
+            expected = params['mu_mle_sec'], params['sigma2_mle_sec2']
+        else:
+            params = MLE.fit_binomial_mle(x)
+            expected = params['p_mle'], params['n_t']
+        if fit.n_full != len(x) or not np.allclose(
+                [fit.mle, fit.fixed], expected, rtol=1e-9, atol=1e-14):
+            raise ValueError(f'Ajuste divergente em {fit.entity}, {fit.variable}')
+
+
 def main():
-    rows = diagnostics(Data.load(), pd.read_csv(Data.OUT/'full.csv'))
+    frame = Data.load()
+    full = pd.read_csv(Data.OUT/'full.csv')
+    verify_fits(frame, full)
+    rows = diagnostics(frame, full)
     if len(rows) != 42 or rows.duplicated(['entity','variable']).any():
         raise ValueError('Esperados 42 ajustes únicos')
     rows.to_csv(Data.OUT/'diagnostics.csv', index=False)

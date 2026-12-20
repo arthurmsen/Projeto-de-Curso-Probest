@@ -76,3 +76,13 @@ class Report(unittest.TestCase):
             archive(root/"output.zip", [root/"bayes.tex"])
             with zipfile.ZipFile(root/"output.zip") as bundle:
                 self.assertEqual(bundle.namelist(), ["bayes.tex"])
+
+
+class SupplementTest(unittest.TestCase):
+    def test_supplement(self):
+        import ExportReport
+        ref = dict(sha256="a", cutoff="2025-08-23")
+        for key in ref:
+            with self.assertRaises(ValueError):
+                ExportReport.verify_run(ref, {**ref, key:"outro"})
+        ExportReport.verify_run(ref, ref)
