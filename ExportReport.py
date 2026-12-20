@@ -212,4 +212,3 @@ Código do projeto: \url{https://github.com/arthurmsen/Projeto-de-Curso-Probest}
 
 if __name__ == "__main__":
     main()
-
