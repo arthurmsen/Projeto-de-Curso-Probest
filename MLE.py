@@ -72,6 +72,8 @@ def fit_gamma_mle(y_bps: np.ndarray) -> dict[str, float]:
     mean_log_y = float(np.mean(np.log(y_mbps)))
     s = math.log(mean_y) - mean_log_y
 
+    if not np.isfinite(s) or s <= 10 * np.finfo(float).eps:
+        raise ValueError("Dispersão insuficiente para estimar o shape com precisão")
     # Aproximação inicial de Choi-Wette (precisão típica < 1,5%)
     k = (3.0 - s + math.sqrt((s - 3.0) ** 2 + 24.0 * s)) / (12.0 * s)
 
@@ -90,6 +92,8 @@ def fit_gamma_mle(y_bps: np.ndarray) -> dict[str, float]:
             break
         k = k_new
 
+    if abs(math.log(k) - digamma(k) - s) > 1e-10:
+        raise ArithmeticError("O escore Gamma não convergiu")
     k_mle = float(k)
     beta_mle_mbps = k_mle / mean_y
     beta_mle_bps = beta_mle_mbps * 1e-6

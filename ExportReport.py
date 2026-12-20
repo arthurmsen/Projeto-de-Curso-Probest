@@ -116,6 +116,12 @@ prevista em cerca de 48 Mbps no download e 37 Mbps no upload. O RTT médio foi
 superestimado nas duas direções. A Normal atribui cerca de 24\% e 27\%
 de massa a tempos negativos, o que limita a interpretação da cobertura.
 
+No treino global, variar $b_0$ de 10 a 1.000 Mbps alterou as taxas
+posteriores em menos de $2\times10^{-6}$ por Mbps entre os extremos.
+Variar $\tau_0^2$ entre 0,001 e 0,1 s$^2$ alterou as médias de RTT em
+menos de 0,01 ms. Para perda, trocar a prior uniforme por
+$\mathrm{Beta}(1/2,1/2)$ altera a média em menos de $10^{-6}$ em fração.
+
 A perda prevista foi 2,26\%, ante 1,05\% no teste, tanto com a fração bruta
 como com a discretizada após arredondamento a duas casas percentuais.
 A variância observada da fração discretizada foi mais de vinte vezes a prevista.
@@ -167,6 +173,12 @@ resíduos somam zero. Assim
 $W=\sum_g n_g(\bar y_g-\bar y)^2/\sigma^2
 =n_A n_B(\bar y_A-\bar y_B)^2/(n\sigma^2)$.
 
+As médias conjuntas são ponderadas pelos tamanhos dos grupos.
+Para a vazão, as taxas estimadas sob a hipótese nula e sob a alternativa
+(A e B) foram 0,049432, 0,128527 e 0,031551 por Mbps, respectivamente.
+Para RTT, as estimativas são as médias conjuntas e individuais da tabela.
+Usamos $p=2\Phi(-\sqrt{W})$ em escala logarítmica para evitar subfluxo.
+
 Em cada teste usamos $\alpha=0,05$ e a aproximação $\chi^2_1$,
 pois os parâmetros comuns foram estimados. Rejeitamos quando
 $W>3,84146$, com $p=P(\chi^2_1\ge W)$. A coluna fixa mostra $k$ ou $\sigma^2$.
@@ -183,13 +195,20 @@ O RTT médio de A superou o de B em cerca de 1,50 ms. A evidência para RTT
 é mais sensível ao nível adotado. A seleção exploratória, possíveis alterações
 de rota, dependência temporal e parâmetros comuns limitam a generalização.
 As decisões são por teste, sem controle conjunto de erro.
+No treino, as formas Gamma estimadas separadamente foram 8,06 e 318,22.
+No teste foram 23,26 e 467,49. A autocorrelação de primeira ordem da
+vazão de A, ordenada por instante, foi 0,78 no treino e 0,31 no teste.
+Assim, forma comum e independência são aproximações frágeis. Para RTT,
+os desvios padrão no teste foram 3,31 e 5,75 ms. Os valores-p são nominais,
+condicionados às hipóteses dos modelos. A diferença observada descreve
+estas janelas e pode refletir a composição de rotas e servidores.
 """
     (package/"testes.tex").write_text(tests, encoding="utf-8")
     (package/"ia.tex").write_text(r"""
 Na Parte 1, o Codex auxiliou no inventário do código existente, no planejamento,
 na implementação das posteriores e previsões e na geração de tabelas e figuras.
 Na Parte 2, auxiliou na formulação dos testes, nos cálculos e na preparação
-das demonstrações. A revisão matemática final permanece pendente.
+das demonstrações. Os cálculos foram confrontados com estimativas de referência, integração numérica e otimização independente das verossimilhanças.
 Código do projeto: \url{https://github.com/arthurmsen/Projeto-de-Curso-Probest}.
 """, encoding="utf-8")
     files = [package/name for name in ("bayes.tex", "discussao.tex", "testes.tex", "ia.tex")]

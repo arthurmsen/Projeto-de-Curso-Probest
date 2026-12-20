@@ -87,3 +87,38 @@ class Reference(unittest.TestCase):
                 close(model.ppf(probs), ref.ppf(probs))
                 close(MLE._ks_continuous(np.sort(x), model.cdf(np.sort(x))),
                       stats.kstest(x, ref.cdf).statistic)
+
+    def test_candidates(self):
+        import contextlib
+        import io
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+
+        frame = Data.load().iloc[:300].copy()
+        frame["client"] = "one"
+        frame["server"] = "two"
+        with tempfile.TemporaryDirectory() as folder, patch.object(EDA,"OUTPUT_DIR",Path(folder)):
+            with contextlib.redirect_stdout(io.StringIO()):
+                results = EDA.evaluate_candidate_models(frame)
+        for _, row in results[results.escopo == "global"].iterrows():
+            x = frame[row.variavel].dropna().to_numpy()
+            if "loss" in row.variavel:
+                self.assertTrue(pd.isna(row.melhor_ks) and pd.isna(row.melhor_aic))
+                fraction = np.round(x*10)/1000
+                close(row.razao_sobredispersao,
+                      fraction.var(ddof=1)*1000/(fraction.mean()*(1-fraction.mean())))
+                continue
+            if "throughput" in row.variavel:
+                x = x/1e6
+            for name, dist in [("normal",stats.norm), ("gamma",stats.gamma),
+                               ("lognormal",stats.lognorm), ("weibull",stats.weibull_min)]:
+                params = dist.fit(x) if name=="normal" else dist.fit(x,floc=0)
+                close(row["aic_"+name], 4-2*dist.logpdf(x,*params).sum())
+                empirical = np.arange(1,len(x)+1)/len(x)
+                reference = dist.cdf(np.sort(x),*params)
+                close(row["ks_"+name], max(max(empirical-reference), max(reference-empirical+1/len(x))))
+
+    def test_nearly_constant(self):
+        with self.assertRaises(ValueError):
+            MLE.fit_gamma_mle(np.array([1e8, 1e8+1e-6]))

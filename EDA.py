@@ -43,7 +43,7 @@ PLOT_SPECS = [
     ("rtt_download_sec", "RTT de Download (ms)", 1e3),
 ]
 
-# Quantis selecionados (justificados em RELATORIO.md)
+# Quantis selecionados (justificados na seção EDA do Overleaf)
 QUANTILES = [0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95, 0.99]
 
 
@@ -486,7 +486,8 @@ def evaluate_candidate_models(df: pd.DataFrame) -> pd.DataFrame:
             })
 
         # Diagnóstico de perda de pacotes (Binomial com n_t = 1000)
-        p = sub["packet_loss_percent"].dropna().to_numpy() / 100.0
+        raw = sub["packet_loss_percent"].dropna().to_numpy()
+        p = Data.loss_counts(raw) / 1000.0
         p_hat = float(np.mean(p))
         var_emp = float(np.var(p, ddof=1))
         var_bin = p_hat * (1.0 - p_hat) / 1000.0
@@ -495,8 +496,8 @@ def evaluate_candidate_models(df: pd.DataFrame) -> pd.DataFrame:
             "entidade": entity,
             "variavel": "packet_loss_percent",
             "n": int(len(p)),
-            "melhor_aic": "Binomial (n_t=1000)",
-            "melhor_ks": "Beta-Binomial (conjugado)",
+            "melhor_aic": np.nan,
+            "melhor_ks": np.nan,
             "aic_normal": np.nan,
             "aic_gamma": np.nan,
             "aic_lognormal": np.nan,
@@ -506,7 +507,7 @@ def evaluate_candidate_models(df: pd.DataFrame) -> pd.DataFrame:
             "ks_lognormal": np.nan,
             "ks_weibull": np.nan,
             "prob_negativa_normal": np.nan,
-            "taxa_zeros": float(np.mean(p == 0)),
+            "taxa_zeros": float(np.mean(raw == 0)),
             "var_emp_perda": var_emp,
             "var_bin_1000": var_bin,
             "razao_sobredispersao": var_emp / var_bin if var_bin > 0 else np.nan,
