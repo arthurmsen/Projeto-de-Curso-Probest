@@ -18,9 +18,10 @@ import pandas as pd
 
 # Configurações de caminhos
 BASE_DIR = Path(__file__).resolve().parent
-DATA_PATH = BASE_DIR / "ndt_tests_corrigido.csv"
+import Data
+DATA_PATH = Data.CSV
 OUTPUT_DIR = BASE_DIR / "resultados_eda"
-PLOTS_DIR = BASE_DIR / "graficos_eda"
+PLOTS_DIR = Path(os.getenv("NDT_PLOTS", BASE_DIR)) / "graficos_eda"
 
 # Entidades selecionadas para análise gráfica e modelagem (Item 3.1)
 SELECTED_CLIENT = "client13"
@@ -42,7 +43,7 @@ PLOT_SPECS = [
     ("rtt_download_sec", "RTT de Download (ms)", 1e3),
 ]
 
-# Quantis selecionados (justificados em RELATORIO.md)
+# Quantis selecionados (justificados na seção EDA do Overleaf)
 QUANTILES = [0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95, 0.99]
 
 
@@ -350,6 +351,24 @@ def plot_scatter_pair(df: pd.DataFrame, client_name: str, server_name: str, save
     return corrs
 
 
+def plot_supplement(frame, entity):
+    fig, axes = plt.subplots(2, 3, figsize=(13, 6), constrained_layout=True)
+    for i, (key, scale, label) in enumerate([
+        ("upload_throughput_bps", 1e-6, "Upload (Mbps)"),
+        ("rtt_upload_sec", 1000, "RTT upload (ms)"),
+        ("packet_loss_percent", 1, "Perda (%)"),
+    ]):
+        values = frame[key].dropna() * scale
+        axes[0, i].hist(values, bins=35)
+        axes[0, i].set_title(f"{label}, n={len(values)}")
+        axes[1, i].boxplot(values, orientation="horizontal")
+        axes[1, i].set_yticks([])
+    axes[0, 0].set_ylabel("Frequência")
+    fig.suptitle(entity)
+    fig.savefig(PLOTS_DIR / f"{entity}_complemento.png", dpi=180)
+    plt.close(fig)
+
+
 def generate_eda_plots(df: pd.DataFrame) -> None:
     """Gera todos os gráficos exploratórios do Item 3.1 para o par selecionado em client13 e server07."""
     plt.rcParams.update({
@@ -360,11 +379,13 @@ def generate_eda_plots(df: pd.DataFrame) -> None:
         "grid.alpha": 0.6,
         "font.sans-serif": ["DejaVu Sans"],
     })
-    PLOTS_DIR.mkdir(exist_ok=True)
+    PLOTS_DIR.mkdir(parents=True, exist_ok=True)
 
     df_client = df[df["client"] == SELECTED_CLIENT]
     df_server = df[df["server"] == SELECTED_SERVER]
 
+    plot_supplement(df_client, SELECTED_CLIENT)
+    plot_supplement(df_server, SELECTED_SERVER)
     plot_histograms(df_client, SELECTED_CLIENT, "#2b6cb0", PLOTS_DIR / f"{SELECTED_CLIENT}_histogramas.png")
     plot_histograms(df_server, SELECTED_SERVER, "#dd6b20", PLOTS_DIR / f"{SELECTED_SERVER}_histogramas.png")
     plot_boxplots(df_client, SELECTED_CLIENT, "#4299e1", PLOTS_DIR / f"{SELECTED_CLIENT}_boxplots.png")
@@ -465,7 +486,8 @@ def evaluate_candidate_models(df: pd.DataFrame) -> pd.DataFrame:
             })
 
         # Diagnóstico de perda de pacotes (Binomial com n_t = 1000)
-        p = sub["packet_loss_percent"].dropna().to_numpy() / 100.0
+        raw = sub["packet_loss_percent"].dropna().to_numpy()
+        p = Data.loss_counts(raw) / 1000.0
         p_hat = float(np.mean(p))
         var_emp = float(np.var(p, ddof=1))
         var_bin = p_hat * (1.0 - p_hat) / 1000.0
@@ -474,8 +496,8 @@ def evaluate_candidate_models(df: pd.DataFrame) -> pd.DataFrame:
             "entidade": entity,
             "variavel": "packet_loss_percent",
             "n": int(len(p)),
-            "melhor_aic": "Binomial (n_t=1000)",
-            "melhor_ks": "Beta-Binomial (conjugado)",
+            "melhor_aic": np.nan,
+            "melhor_ks": np.nan,
             "aic_normal": np.nan,
             "aic_gamma": np.nan,
             "aic_lognormal": np.nan,
@@ -485,7 +507,7 @@ def evaluate_candidate_models(df: pd.DataFrame) -> pd.DataFrame:
             "ks_lognormal": np.nan,
             "ks_weibull": np.nan,
             "prob_negativa_normal": np.nan,
-            "taxa_zeros": float(np.mean(p == 0)),
+            "taxa_zeros": float(np.mean(raw == 0)),
             "var_emp_perda": var_emp,
             "var_bin_1000": var_bin,
             "razao_sobredispersao": var_emp / var_bin if var_bin > 0 else np.nan,

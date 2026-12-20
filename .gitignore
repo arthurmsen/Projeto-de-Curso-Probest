@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+.superpowers/
+ndt_tests*.csv
+resultados*/
+graficos_bayes/
+graficos_testes/
