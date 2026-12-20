@@ -16,12 +16,108 @@ package = Data.OUT / "overleaf"
 labels = ["Vazão DL", "Vazão UL", "RTT DL", "RTT UL", "Perda"]
 
 
-def table(headers, rows):
+def display_value(value: float, factor: float, *, variance: bool = False) -> float:
+    return value * factor**(2 if variance else 1)
+
+
+def fmt(value, digits=2):
+    return f"{value:.{digits}f}".replace(".", ",")
+
+
+def table(headers, rows, *, caption=None, label=None):
+    if any(len(row) != len(headers) for row in rows):
+        raise ValueError("Quantidade de células incompatível")
+    title = [r"\caption{" + caption + "}"] if caption else []
+    if label:
+        title.append(r"\label{" + label + "}")
     body = [" & ".join(map(str, row)) + r"\\" for row in rows]
-    return "\n".join([r"\begin{center}\resizebox{\linewidth}{!}{%",
-                      r"\begin{tabular}{l" + "r"*(len(headers)-1) + r"}\toprule",
+    return "\n".join([r"\begin{table}[H]\centering\small\setlength{\tabcolsep}{4pt}",
+                      *title, r"\begin{tabular}{l" + "r"*(len(headers)-1) + r"}\toprule",
                       " & ".join(headers) + r"\\\midrule", *body,
-                      r"\bottomrule\end{tabular}}\end{center}"])
+                      r"\bottomrule\end{tabular}\end{table}"])
+
+
+def decision_table(lrt: pd.DataFrame) -> str:
+    g, n = [lrt.set_index("family").loc[name] for name in ("Gamma", "Normal")]
+    rows = [[r"$n_A$ / $n_B$", *[f"{int(r.nA)} / {int(r.nB)}" for r in (g,n)]],
+            ["Parâmetro comum", "$k="+fmt(g.fixed,5)+"$",
+             r"$\sigma^2="+fmt(n.fixed*1e6,3)+r"\,\mathrm{ms}^2$"]]
+    for field, title in [('meanA','Média A'), ('meanB','Média B'), ('mean','Média conjunta')]:
+        rows.append([title,fmt(g[field]),fmt(n[field]*1000)])
+    rows.append(["Diferença A menos B",fmt(g.meanA-g.meanB),fmt(1000*(n.meanA-n.meanB))])
+    for field, title in [('logL0',r'$\ell_0$'),('logL1',r'$\ell_1$'),('W',r'$W$')]:
+        rows.append([title,fmt(g[field],3),fmt(n[field],3)])
+    rows.append(["Valor-p", *[r"$<10^{-300}$" if r.log_p < -300*np.log(10)
+                              else fmt(np.exp(r.log_p),3) for r in (g,n)]])
+    for level, critical in [(5,3.841458820694124),(1,6.6348966010212145)]:
+        rows.append([fr"{level}\% (crítico {fmt(critical,3)})",
+                     *["Rejeitar" if r.W > critical else "Não rejeitar" for r in (g,n)]])
+    return table(["Resultado","Vazão (Mbps)","RTT (ms)"],rows,
+                 caption="Download no teste. A representa client11 e B, client13. Log-verossimilhanças em Mbps e segundos.",
+                 label="tab:decisoes")
+
+
+def worked_examples(global_rows: pd.DataFrame) -> str:
+    g, _, n, _, p = [global_rows.loc[key] for key in Data.VARIABLES]
+    weight = n.fixed/(n.fixed+n.n_train*.01)
+    return fr"""
+\subsubsection{{Dos dados de treino à previsão}}
+\paragraph{{RTT de download.}}
+Com $n={int(n.n_train)}$, média {fmt(n.mle,9)} s e variância {fmt(n.fixed,9)} s$^2$,
+a média posterior é $w\mu_0+(1-w)\bar r$, com
+$w=\sigma^2/(\sigma^2+n\tau_0^2)\approx {fmt(weight,7)}$.
+A média inicial de 50 ms recebe peso pequeno diante de tantas medições.
+A previsão é {fmt(n.pred_mean*1000,3)} ms. Somar a variância da média à variância
+das medições dá {fmt(n.pred_var*1e6)} ms$^2$ para uma nova observação.
+
+\paragraph{{Perda de pacotes.}}
+Em {int(p.n_tot)} pacotes hipotéticos contabilizamos {int(p.x_tot)} perdas.
+Com a prior uniforme, $a=1+{int(p.x_tot)}={int(p.a)}$ e
+$b=1+{int(p.n_tot)}-{int(p.x_tot)}={int(p.b)}$.
+Assim, $a/(a+b)$ corresponde a {fmt(p.pred_mean*100,4)}\% dos pacotes.
+A variância da fração é a da contagem dividida por $1000^2$.
+
+\paragraph{{Vazão de download.}}
+Com $k\approx {fmt(g.fixed,6)}$, temos $a=1+{int(g.n_train)}k\approx {fmt(g.a,4)}$
+e $b=100+{fmt(g.b-100,4)}\approx {fmt(g.b,4)}$ Mbps.
+A média da taxa $a/b$ é {fmt(g.estimate,9)} por Mbps.
+Já a média de uma nova vazão é $kb/(a-1)\approx {fmt(g.pred_mean)}$ Mbps.
+Os cálculos usam os valores completos antes do arredondamento.
+"""
+
+
+def split_table(global_rows):
+    return table(["Série","Válidas","Treino","Teste"],
+                 [[label,int(r.n_train+r.n_test),int(r.n_train),int(r.n_test)]
+                  for label,r in zip(labels,global_rows.itertuples())],
+                 caption="Medições após a limpeza por variável. DL indica download e UL, upload.",
+                 label="tab:corte")
+
+
+def loss_summary(row):
+    return (fr"A variância observada equivale a {fmt(row.test_var/row.pred_var,1)} vezes a prevista. "
+            fr"O intervalo preditivo nominal de 95\% cobriu {fmt(100*row.coverage)}\% das medições. "
+            "A média deslocada e a concentração excessiva da preditiva ajudam a explicar essa baixa cobertura.")
+
+
+def comparison(global_rows):
+    means, variances = [], []
+    for label,r in zip(labels,global_rows.itertuples()):
+        factor,unit = {"s":(1000,"ms"),"Mbps":(1,"Mbps"),"fração":(100,r"\%")}[r.unit]
+        means.append([label,unit,fmt(r.pred_mean*factor),fmt(r.test_mean*factor),
+                      fmt((r.pred_mean-r.test_mean)*factor)])
+        loss = r.unit == "fração"
+        scale = 1 if loss else factor
+        variances.append([label, ("fração" if loss else unit)+r"$^2$",
+                          *[fmt(display_value(x,scale,variance=True),8 if loss else 2)
+                            for x in (r.pred_var,r.test_var)],fmt(r.coverage*100)])
+    return table(["Série","Unidade","Previsão","Observada","Erro"],means,
+                 caption="Médias no teste. Erro = previsão menos observação, em pontos percentuais para perda.",
+                 label="tab:medias") + "\n" + table(
+                 ["Série","Unidade","Prevista","Observada",r"Cobertura (\%)"],variances,
+                 caption=r"Variâncias e cobertura do intervalo preditivo de 95\%.",
+                 label="tab:variancias")
+
 
 
 def check_source(digest):
@@ -44,24 +140,24 @@ def main():
         raise ValueError("CSV alterado desde a previsão")
     pred = pd.read_csv(Data.OUT/"predictions.csv")
     global_rows = pred[pred.scope == "global"].set_index("variable").loc[Data.VARIABLES]
-    estimates, forecasts, parameters = [], [], []
-    for label, row in zip(labels, global_rows.itertuples()):
-        estimates.append([label, row.n_train, f"{row.mle:.8g}", f"{row.estimate:.8g}",
-                          f"{row.delta:.4g}", f"[{row.ci_low:.6g}, {row.ci_high:.6g}]"])
-        forecasts.append([label, row.unit, row.n_test, f"{row.pred_mean:.6g}",
-                          f"{row.test_mean:.6g}", f"{row.pred_var:.6g}",
-                          f"{row.test_var:.6g}", f"{100*row.coverage:.2f}"])
-        first, second = (row.mu, row.tau2) if row.unit == "s" else (row.a, row.b)
-        parameters.append([label, f"{row.fixed:.7g}", f"{first:.8g}", f"{second:.8g}"])
+    parameters, estimates = [], []
+    for label,r in zip(labels,global_rows.itertuples()):
+        first, second = (r.mu,r.tau2) if r.unit=='s' else (r.a,r.b)
+        def number(x):
+            return f"{x:.8g}".replace(".",",")
+        parameters.append([label,number(r.fixed),number(first),number(second)])
+        estimates.append([label,number(r.mle),number(r.estimate),number(r.delta),
+                          f"[{number(r.ci_low)}, {number(r.ci_high)}]"])
     bayes = r"""
 \subsubsection{Previsão fora da amostra}
-As tabelas anteriores descrevem a série integral. Ordenamos os registros em UTC e
+Para simular a previsão de medições futuras, dividimos a série cronologicamente em aproximadamente 70\% para treino e 30\% para teste. Ordenamos os registros em UTC e
 reservamos as medições a partir de 23/08/2025 às 08:51:33 para teste
 (4.960 registros anteriores e 2.127 posteriores ou simultâneos ao corte).
 Removemos sentinelas por variável. Reestimamos os parâmetros fixos e as
 posteriores apenas no treino com as priors já apresentadas. Como a EDA integral
 já era conhecida, esta avaliação é retrospectiva.
 
+""" + split_table(global_rows) + r"""
 Para RTT em segundos, fixamos a variância MLE do treino. Com
 $\tau_n^2=(1/\tau_0^2+n/\sigma^2)^{-1}$ e
 $\mu_n=\tau_n^2(\mu_0/\tau_0^2+n\bar r/\sigma^2)$, a posterior da média é
@@ -88,27 +184,31 @@ A descrição verbal do enunciado inverte as formas e a escala.
 Usamos escala $b$, consistente com $E(Y)=kb/(a-1)$ para $a>1$
 e $\mathrm{Var}(Y)=k(k+a-1)b^2/[(a-1)^2(a-2)]$ para $a>2$.
 
-A coluna fixa contém $k$, $\sigma^2$ ou $m$. Os dois parâmetros posteriores
+A coluna de parâmetros fixos contém $k$, $\sigma^2$ ou $m$. Os dois parâmetros posteriores
 são $(a,b)$ ou $(\mu_n,\tau_n^2)$.
 """
-    bayes += table(["Série", "Fixo", "Primeiro", "Segundo"], parameters)
+    bayes += table(["Série","Fixo","Primeiro","Segundo"],parameters,
+                   caption="Posteriores globais do treino.",label="tab:posttreino")
+    bayes += worked_examples(global_rows)
     bayes += r"""
-Comparamos $\beta$ em $\mathrm{Mbps}^{-1}$, $\mu$ em segundos e $p$ em fração.
-A diferença é a média posterior menos o MLE. O intervalo é de credibilidade.
+\subsubsection{Quanto a informação inicial altera a estimativa?}
+Comparamos a taxa $\beta$ em $\mathrm{Mbps}^{-1}$, a média $\mu$ em segundos e $p$ em fração de zero a um.
+Usamos o mesmo treino nos dois métodos. A diferença é a média posterior menos o MLE.
+O intervalo de credibilidade (ICr) descreve o parâmetro. O intervalo preditivo (IP)
+descreve uma nova medição e inclui também a variabilidade entre observações.
 """
-    bayes += table(["Série", "Treino", "MLE", "Bayes", "Diferença", r"ICr 95\%"], estimates)
+    bayes += table(["Série","MLE","Bayes","Diferença",r"ICr 95\%"],estimates,
+                   caption="Estimativas obtidas no treino.",label="tab:estimativas")
     bayes += r"""
-Momentos para uma nova observação e momentos empíricos no teste.
-A variância amostral usa divisor $n-1$ e unidades quadráticas.
-A cobertura considera o intervalo preditivo central de 95\%.
+\subsubsection{Como as previsões se comparam às medições posteriores?}
+A variância observada usa divisor $n-1$. A cobertura é a proporção dos valores de teste
+dentro do IP central de 95\%. Os erros de RTT estão em milissegundos.
 """
-    bayes += table(["Série", "Unidade", "Teste", "Média prev.", "Média obs.",
-                    "Var. prev.", "Var. obs.", r"Cobertura (\%)"], forecasts)
-    for entity in ["ALL", "client13", "server07"]:
-        bayes += "\n" + r"\par\noindent\includegraphics[width=\linewidth]{coe-" + entity + ".pdf}\n"
+    bayes += comparison(global_rows)
+
     (package/"bayes.tex").write_text(bayes, encoding="utf-8")
     (package/"discussao.tex").write_text(r"""
-Na amostra global, as médias posteriores diferem dos MLEs em menos de
+No treino global, as médias posteriores diferem dos MLEs em menos de
 $10^{-6}$ nas unidades dos parâmetros. Os dois pseudopacotes da Beta,
 a precisão inicial da Normal e os 100 Mbps adicionados à soma de vazões têm
 peso pequeno frente ao treino. Ainda assim, a vazão média observada superou a
@@ -124,24 +224,17 @@ $\mathrm{Beta}(1/2,1/2)$ altera a média em menos de $10^{-6}$ em fração.
 
 A perda prevista foi 2,26\%, ante 1,05\% no teste, tanto com a fração bruta
 como com a discretizada após arredondamento a duas casas percentuais.
-A variância observada da fração discretizada foi mais de vinte vezes a prevista.
-Apenas 4,94\% das observações ficaram no intervalo nominal de 95\%.
+""" + loss_summary(global_rows.iloc[-1]) + r"""
 A hipótese de uma probabilidade comum e o número artificial de pacotes
 restringem a dispersão. Misturas de rotas, rajadas e dependência temporal
 podem comprometer as hipóteses de independência e estabilidade.
 """, encoding="utf-8")
     lrt = pd.read_csv(Data.OUT/"lrt.csv")
-    results = []
-    for row in lrt.itertuples():
-        p = f"{row.p:.6g}" if np.isfinite(row.p) else r"$<10^{-300}$"
-        results.append([row.family, row.nA, row.nB, f"{row.fixed:.7g}",
-                        f"{row.meanA:.7g}", f"{row.meanB:.7g}", f"{row.mean:.7g}",
-                        f"{row.logL0:.7f}", f"{row.logL1:.7f}", f"{row.W:.6g}", p])
     tests = r"""
 \subsection{Teste de hipótese}
 Escolhemos A (client11) e B (client13) pelo contraste de vazões de download
 no treino (684,12 e 594,16 Mbps) e RTTs médios próximos (12,68 e 11,73 ms).
-Comparamos as duas métricas de download no período posterior.
+A pergunta agora é se as médias de dois clientes diferem, por isso substituímos o servidor da análise exploratória por outro cliente. Comparamos as duas métricas de download no período posterior.
 Calibramos no treino a forma comum por MLE após dividir cada vazão pela média
 do grupo, o que equivale a perfilar as duas taxas. Para o RTT estimamos
 $\sigma^2$ pela soma dos quadrados intragrupo dividida pelo total de medições
@@ -176,22 +269,21 @@ $W=\sum_g n_g(\bar y_g-\bar y)^2/\sigma^2
 As médias conjuntas são ponderadas pelos tamanhos dos grupos.
 Para a vazão, as taxas estimadas sob a hipótese nula e sob a alternativa
 (A e B) foram 0,049432, 0,128527 e 0,031551 por Mbps, respectivamente.
-Para RTT, as estimativas são as médias conjuntas e individuais da tabela.
+Para RTT, as estimativas são as médias conjunta e individuais, convertidas para ms na tabela.
 Usamos $p=2\Phi(-\sqrt{W})$ em escala logarítmica para evitar subfluxo.
 
 Em cada teste usamos $\alpha=0,05$ e a aproximação $\chi^2_1$,
 pois os parâmetros comuns foram estimados. Rejeitamos quando
-$W>3,84146$, com $p=P(\chi^2_1\ge W)$. A coluna fixa mostra $k$ ou $\sigma^2$.
+$W>3,84146$, com $p=P(\chi^2_1\ge W)$. A Tabela~\ref{tab:decisoes} resume as decisões.
 """
-    tests += table(["Modelo", "A (n)", "B (n)", "Fixo", "Média A", "Média B", "Conjunta",
-                    r"$\ell_0$", r"$\ell_1$", "$W$", "$p$"], results)
+    tests += decision_table(lrt)
     tests += r"""
-\par\noindent\includegraphics[width=\linewidth]{coe-lrt.pdf}
+\begin{figure}[H]\centering\includegraphics[width=.83\linewidth]{coe-lrt.pdf}\caption{Região de rejeição a 5\%. O valor de W da Gamma excede a escala horizontal.}\label{fig:lrt}\end{figure}
 \subsection{Discussão e conclusão}
 Rejeitamos ambas as hipóteses ao nível individual de 5\%. A vazão média de A
 caiu para 145,66 Mbps, enquanto B registrou 593,34 Mbps, invertendo a ordem do
 treino. Essa mudança põe em dúvida a estabilidade do parâmetro de forma.
-O RTT médio de A superou o de B em cerca de 1,50 ms. A evidência para RTT
+O RTT médio de A superou o de B em cerca de 1,50 ms. Uma diferença de 1,50 ms pode ter impacto distinto conforme a aplicação. A evidência para RTT
 é mais sensível ao nível adotado. A seleção exploratória, possíveis alterações
 de rota, dependência temporal e parâmetros comuns limitam a generalização.
 As decisões são por teste, sem controle conjunto de erro.
@@ -205,7 +297,7 @@ estas janelas e pode refletir a composição de rotas e servidores.
 """
     (package/"testes.tex").write_text(tests, encoding="utf-8")
     (package/"ia.tex").write_text(r"""
-Na Parte 1, o Codex auxiliou no inventário do código existente, no planejamento,
+Na Parte 1, usamos Antigravity para pesquisar bibliotecas e planejar o código e Gemini para preparar tabelas. O Codex auxiliou no inventário do código existente, no planejamento,
 na implementação das posteriores e previsões e na geração de tabelas e figuras.
 Na Parte 2, auxiliou na formulação dos testes, nos cálculos e na preparação
 das demonstrações. Os cálculos foram confrontados com estimativas de referência, integração numérica e otimização independente das verossimilhanças.
@@ -263,29 +355,28 @@ def supplement():
     priors = pd.read_csv(files[2]).set_index(['entity','variable','scenario'])
     tests = pd.read_csv(files[3]).set_index(['family','window'])
 
-    def fmt(x, digits=2):
-        return f'{x:.{digits}f}'.replace('.', ',')
+
 
     rows = []
     for client in Temporal.CLIENTS:
         base, empirical = [priors.loc[client,'download_throughput_bps',s] for s in ('base','empirical')]
         rows.append([client, fmt(base.pred_mean), fmt(empirical.pred_mean), fmt(base.test_mean),
                      fmt(100*base.coverage,1), fmt(100*empirical.coverage,1)])
-    forecasts = table(['Cliente','Base','Empírica','Observada',r'Cob. base (\%)',r'Cob. emp. (\%)'],rows)
+    forecasts = table(['Cliente','Base','Empírica','Observada',r'IP base (\%)',r'IP emp. (\%)'],rows, caption="Download no teste sob duas priors.", label="tab:forecasts")
     rows = []
     for client in Temporal.CLIENTS:
         loss = diag.loc[client,'packet_loss_percent']
         mass = diag.loc[client,'rtt_download_sec'].negative_mass
         rows.append([client, fmt(100*mass), fmt(100*loss.raw_zero), fmt(100*loss.zero),
                      f'{loss.model_zero:.2e}', fmt(loss.dispersion)])
-    support = table(['Cliente',r'RTT DL negativo (\%)',r'Zeros brutos (\%)',r'Zeros discretos (\%)',
-                     r'$P(X=0)$ binomial','Dispersão'], rows)
+    support = table(['Cliente',r'RTT DL $<0$ (\%)',r'Brutos (\%)',r'Discretos (\%)',
+                     r'$P(X=0)$','Dispersão'], rows, caption="Diagnóstico dos ajustes integrais.", label="tab:support")
     rows = []
     for key, label in [('full','Inteira'), ('first','Primeira metade'), ('last','Segunda metade'),
                        ('common','Servidores comuns')]:
         g, n = tests.loc['Gamma',key], tests.loc['Normal',key]
         rows.append([label, f'{n.nA}/{n.nB}',fmt(g.difference),fmt(g.W),fmt(n.difference),fmt(n.W),fmt(n.p,3)])
-    windows = table(['Janela','A/B',r'$\Delta$ Mbps',r'$W$ vazão',r'$\Delta$ ms',r'$W$ RTT',r'$p$ RTT'],rows)
+    windows = table(['Janela','A/B',r'$\Delta$ Mbps',r'$W$ vazão',r'$\Delta$ ms',r'$W$ RTT',r'$p$ RTT'],rows, caption="Contrastes de download por período.", label="tab:windows")
     source = r"""
 \newcommand{\serieNDT}{
 \paragraph{Vazão ao longo do mês.}
@@ -293,7 +384,7 @@ A linha vertical marca o corte de 23/08 às 08:51:33 UTC. Cada ponto resume a pa
 pertencente à respectiva janela. As faixas mostram os quartis e as lacunas indicam dias sem dados.
 Perto de 22/08, a mediana de download sobe no client08 e cai no client11. O client13 mantém
 um patamar próximo de 600 Mbps. Essas mudanças aparentes motivam a análise dos erros de previsão.
-\par\noindent\includegraphics[width=\linewidth]{temporal.pdf}\par}
+\begin{figure}[H]\centering\includegraphics[width=\linewidth]{temporal.pdf}\caption{Vazão diária e previsão média. Azul indica treino e laranja, teste.}\label{fig:tempo}\end{figure}\par}
 \newcommand{\diagnosticoNDT}{
 \paragraph{Limites dos modelos na amostra completa.}
 A Normal ajustada atribui probabilidade a tempos negativos. Para a perda, comparamos
@@ -323,7 +414,7 @@ As diferenças seguem a ordem A menos B. A/B indica os tamanhos amostrais.
 Para vazão, todos os valores de $W$ excedem o crítico de 6,63 a 1\%.
 Para RTT, a diferença continua positiva, mas só a janela inteira e sua restrição
 a servidores comuns rejeitam a igualdade a 5\%, e nenhuma rejeita a 1\%.
-As metades têm menos observações. A restrição conserva todas as medições e admite
+Cada metade tem menos observações, o que reduz a potência do teste para um mesmo efeito. A restrição conserva todas as medições e admite
 pesos diferentes por servidor. Os recortes se sobrepõem e a dependência temporal
 limita a leitura dos valores-p nominais.\par}
 \newcommand{\creditoNDT}{O Codex também auxiliou no brainstorming e na implementação dos
