@@ -25,9 +25,10 @@ from scipy.special import digamma, gammainc, gammaincinv, gammaln, ndtr, ndtri, 
 
 # Configurações de caminhos e constantes do projeto
 BASE_DIR = Path(__file__).resolve().parent
-DATA_PATH = BASE_DIR / "ndt_tests_corrigido.csv"
+import Data
+DATA_PATH = Data.CSV
 OUTPUT_DIR = BASE_DIR / "resultados_mle"
-PLOTS_DIR = BASE_DIR / "graficos_mle"
+PLOTS_DIR = Path(os.getenv("NDT_PLOTS", BASE_DIR)) / "graficos_mle"
 
 SELECTED_CLIENT = "client13"
 SELECTED_SERVER = "server07"
@@ -49,19 +50,7 @@ def load_clean_dataset(csv_path: Path) -> pd.DataFrame:
     Carrega o dataset M-Lab NDT e substitui valores sentinela inválidos por NaN
     em cada variável de forma independente (<= 0 para throughput/RTT; < 0 para perda).
     """
-    df = pd.read_csv(csv_path)
-    for col in [
-        "download_throughput_bps",
-        "upload_throughput_bps",
-        "rtt_download_sec",
-        "rtt_upload_sec",
-    ]:
-        df[col] = pd.to_numeric(df[col], errors="coerce")
-        df.loc[df[col] <= 0, col] = np.nan
-
-    df["packet_loss_percent"] = pd.to_numeric(df["packet_loss_percent"], errors="coerce")
-    df.loc[df["packet_loss_percent"] < 0, "packet_loss_percent"] = np.nan
-    return df
+    return Data.load(csv_path)
 
 
 # =============================================================================
@@ -72,11 +61,13 @@ def fit_gamma_mle(y_bps: np.ndarray) -> dict[str, float]:
     """
     Calcula o MLE da distribuição Gamma(k, beta) resolvendo a equação de escore
       ln(k) - psi(k) = ln(mean(y)) - mean(ln(y))
-    via método de Newton-Raphson com fallback de bissecção, e obtendo
+    via método de Newton-Raphson com redução do passo para manter k positivo, e obtendo
     beta_hat = k_hat / mean(y) em forma fechada.
     """
     y_mbps = y_bps * 1e-6  # reescala numérica (k é invariante; beta_bps = beta_mbps * 1e-6)
     n = len(y_mbps)
+    if n < 2 or np.any(y_mbps <= 0) or np.ptp(y_mbps) == 0:
+        raise ValueError("Gamma exige amostra positiva com variação")
     mean_y = float(np.mean(y_mbps))
     mean_log_y = float(np.mean(np.log(y_mbps)))
     s = math.log(mean_y) - mean_log_y
@@ -136,6 +127,8 @@ def fit_normal_mle(r_sec: np.ndarray) -> dict[str, float]:
     n = len(r_sec)
     mu_mle = float(np.mean(r_sec))
     sigma2_mle = float(np.mean((r_sec - mu_mle) ** 2))  # divisor n (MLE)
+    if not sigma2_mle > 0:
+        raise ValueError("Variância nula ou indefinida")
     sigma_mle = math.sqrt(sigma2_mle)
 
     ll = float(-0.5 * n * math.log(2.0 * math.pi * sigma2_mle) - 0.5 * n)
@@ -160,7 +153,7 @@ def fit_binomial_mle(loss_percent: np.ndarray, n_t: int = N_PACKETS_PER_TEST) ->
     fixos por teste e calcula o MLE exato em forma fechada p_hat = x_tot / n_tot.
     """
     n_tests = len(loss_percent)
-    x_counts = np.clip(np.rint(n_t * (loss_percent / 100.0)).astype(np.int64), 0, n_t)
+    x_counts = Data.loss_counts(loss_percent, n_t)
 
     x_tot = int(np.sum(x_counts))
     n_tot = int(n_tests * n_t)
@@ -264,6 +257,11 @@ class _ExactBinomial:
     def __init__(self, n: int, p: float) -> None:
         self.n = n
         self.p = p
+        if p in (0, 1):
+            self._pmf_all = np.zeros(n + 1)
+            self._pmf_all[int(n*p)] = 1
+            self._cdf_all = self._pmf_all.cumsum()
+            return
         ks = np.arange(0, n + 1, dtype=float)
         log_pmf = (
             gammaln(n + 1.0)
@@ -369,7 +367,7 @@ def _prepare_diagnostic_items(sub_df: pd.DataFrame, entity: str, mle_tables: dic
 
     n_t, p_hat = int(pl["n_t"]), float(pl["p_mle"])
     raw_loss = sub_df["packet_loss_percent"].dropna().to_numpy()
-    x_counts = np.clip(np.rint(n_t * (raw_loss / 100.0)).astype(int), 0, n_t)
+    x_counts = Data.loss_counts(raw_loss, n_t)
     dist = _ExactBinomial(n_t, p_hat)
     emp_q = np.sort(x_counts)
     probs = (np.arange(1, len(x_counts) + 1) - 0.5) / len(x_counts)
@@ -459,7 +457,7 @@ def _plot_hist_pdf_figure(items: list[dict], scope_label: str, color: str, save_
                 )
         else:
             k_max = int(max(np.max(vals), dist.ppf(0.999)))
-            bins = np.arange(-0.5, k_max + 1.5, max(1, int(np.ceil(k_max / 45))))
+            bins = np.arange(-0.5, k_max + 1.5, 1)
             ax.hist(vals, bins=bins, density=True, color=color, alpha=0.45, edgecolor="white", label="Dados reais")
             k_grid = np.arange(0, k_max + 1)
             ax.plot(
@@ -542,7 +540,7 @@ def run_diagnostics_and_plots(df: pd.DataFrame, mle_tables: dict[str, pd.DataFra
         "grid.alpha": 0.6,
         "font.sans-serif": ["DejaVu Sans"],
     })
-    PLOTS_DIR.mkdir(exist_ok=True)
+    PLOTS_DIR.mkdir(parents=True, exist_ok=True)
 
     diag_rows = []
     for slug, scope_type, entity, color in DIAGNOSTIC_SCOPES:
