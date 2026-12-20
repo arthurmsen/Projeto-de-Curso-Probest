@@ -120,3 +120,28 @@ Os 49 requisitos originais permanecem na matriz acima. Os complementos foram int
 | 13 | ExportReport.py e suplemento/manifest.json. 21 testes aprovados. Repetição dos CSVs e comparação byte a byte de full.csv, predictions.csv, lrt.csv e split.json. PDF conferido com zero erros, zero avisos e uma ocorrência de Underfull hbox. | Validado |
 
 Os recortes exploratórios se sobrepõem. As estimativas empíricas usam o treino dos demais clientes e tratam seus hiperparâmetros como fixos. A procedência da discussão consta na seção de IA e fontes do relatório.
+
+## Fase III — revisão acadêmica e editorial
+
+O PDF oficial tem 43 páginas, com referências na página 19 e apêndices a partir da página 20. As páginas da seção anterior são históricas. As 16 tarefas editoriais complementam a matriz de 49 requisitos. A revisão usa a versão do exportador em 92c438e, os mesmos dados da disciplina e a versão colaborativa do Overleaf.
+
+| ID | Evidência da revisão | Estado |
+|---|---|---|
+| P01 | p. 13, tabela 7. Unidades de β, μ e p e comparação no mesmo treino. | Validado |
+| P02 | pp. 8 e 12, figura 2 e tabela 5. Corte UTC, empates, totais e contagens por variável. | Validado |
+| P03 | p. 6. Recortes com 644 e 3.746 medições e interseção de 325. | Validado |
+| P04 | README e reprodução em clone limpo. Conferência de main após merge manual. | Em validação |
+| P05 | Apêndices A–D nas pp. 20, 25, 29 e 32. Conferidas as 20 entidades nas cinco variáveis. | Validado |
+| P06 | Tabelas 5–12. Separação de parâmetros, médias, variâncias, cobertura e decisões. | Validado |
+| P07 | Figuras 1–18. Painéis adicionais nas pp. 32–43 e diagnósticos no corpo. | Validado |
+| P08 | p. 13. Três cálculos de treino em worked_examples conferidos com predictions.csv. | Validado |
+| P09 | pp. 13–15. Peso da prior Normal e três comparações de vazão sob duas priors. | Validado |
+| P10 | p. 7. Pearson de −0,889 com 644 pares e −0,338 com 642. | Validado |
+| P11 | pp. 14–15. Cobertura de 4,94% e razão de variâncias de 21,7. | Validado |
+| P12 | pp. 16–17. Tabelas 12–13 com decisões e sensibilidade. | Validado |
+| P13 | pp. 2–18. Sumário, perguntas e interpretação nas duas partes. | Validado |
+| P14 | pp. 12–16. Conversões de variância, pontos percentuais e notação científica testadas. | Validado |
+| P15 | pp. 17–18. Síntese dos erros de previsão e da evidência dos LRTs. | Validado |
+| P16 | p. 18. Declaração de uso de IA, fonte externa e código. | Validado |
+
+Em ambiente virtual novo, a reprodução dos 17 CSVs coincidiu byte a byte com os resultados anteriores. Os 27 testes passaram. O PDF oficial compilou com zero erros e zero avisos e a inspeção encontrou 33 tabelas e 18 figuras, sem referências indefinidas. O main.tex inclui resolucao.tex, que organiza os arquivos de análise e os apêndices. Os textos e os recursos completos permanecem no Overleaf.
