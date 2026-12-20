@@ -21,7 +21,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from scipy.special import digamma, gammainc, gammaincinv, gammaln, ndtr, ndtri, polygamma
+from scipy.special import digamma, gammainc, gammaincinv, gammaln, ndtr, ndtri, polygamma, xlogy
 
 # Configurações de caminhos e constantes do projeto
 BASE_DIR = Path(__file__).resolve().parent
@@ -221,8 +221,10 @@ class _ExactGamma:
         self._const = k * math.log(beta) - math.lgamma(k)
 
     def pdf(self, x: np.ndarray) -> np.ndarray:
-        x_pos = np.maximum(x, 1e-12)
-        return np.exp(self._const + (self.k - 1.0) * np.log(x_pos) - self.beta * x_pos)
+        x = np.asarray(x, dtype=float)
+        positive = np.maximum(x, 0)
+        density = np.exp(self._const + xlogy(self.k - 1, positive) - self.beta * positive)
+        return np.where(x < 0, 0., density)
 
     def cdf(self, x: np.ndarray) -> np.ndarray:
         return gammainc(self.k, np.maximum(x, 0.0) * self.beta)
@@ -275,7 +277,7 @@ class _ExactBinomial:
 
     def pmf(self, k_arr: np.ndarray) -> np.ndarray:
         ki = np.asarray(k_arr, dtype=int)
-        valid = (ki >= 0) & (ki <= self.n)
+        valid = (ki >= 0) & (ki <= self.n) & (ki == np.asarray(k_arr))
         out = np.zeros(len(ki), dtype=float)
         out[valid] = self._pmf_all[ki[valid]]
         return out
@@ -372,11 +374,10 @@ def _prepare_diagnostic_items(sub_df: pd.DataFrame, entity: str, mle_tables: dic
     emp_q = np.sort(x_counts)
     probs = (np.arange(1, len(x_counts) + 1) - 0.5) / len(x_counts)
     theo_q = dist.ppf(probs)
-    uniq, counts = np.unique(emp_q, return_counts=True)
-    ecdf_vals = np.cumsum(counts) / len(x_counts)
-    cdf_vals = dist.cdf(uniq)
-    ecdf_prev = np.concatenate(([0.0], ecdf_vals[:-1]))
-    ks_stat = float(np.max(np.maximum(np.abs(ecdf_vals - cdf_vals), np.abs(ecdf_prev - cdf_vals))))
+    # Comparar as duas CDFs no mesmo lado de cada salto do suporte.
+    grid = np.arange(n_t + 1)
+    empirical = np.bincount(x_counts, minlength=n_t + 1).cumsum() / len(x_counts)
+    ks_stat = float(np.max(np.abs(empirical - dist.cdf(grid))))
     r2_qq = float(np.corrcoef(theo_q, emp_q)[0, 1] ** 2) if np.std(theo_q) > 0 else np.nan
     items.append({
         "col": "packet_loss_percent",
