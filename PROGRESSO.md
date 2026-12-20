@@ -2,7 +2,9 @@
 
 ## Fase II — auditoria do conjunto fornecido
 
-Na branch coe241-fase2, a validação se refere aos cálculos e à interpretação sob as hipóteses declaradas. Foram auditados os 49 requisitos, com 46 validados e três verificações externas em aberto. O arquivo local identificado pelo SHA-256 abaixo é a base de todos os resultados. O nome citado no enunciado difere e a versão remota do código ainda aponta para 7f90aa9.
+Dos 49 requisitos auditados, 48 estão validados. A única pendência é a equivalência entre o CSV disponível e o arquivo citado no enunciado (D01). A validação dos cálculos considera o arquivo identificado pelo SHA-256 abaixo e as hipóteses declaradas.
+
+O [repositório público](https://github.com/arthurmsen/Projeto-de-Curso-Probest) indicado no relatório contém a implementação das duas partes na [branch coe241-fase2](https://github.com/arthurmsen/Projeto-de-Curso-Probest/tree/a6d0801). O [PR #1](https://github.com/arthurmsen/Projeto-de-Curso-Probest/pull/1) propõe a integração à main.
 
 | Evidência | Escopo e resultado |
 |---|---|
@@ -17,7 +19,7 @@ Na branch coe241-fase2, a validação se refere aos cálculos e à interpretaç�
 
 ## Fase I — registro histórico da integração
 
-Branch coe241-fase1. Corte UTC em 23/08/2025 08:51:33 com 4.960 registros no treino e 2.127 no teste. Foram produzidos 105 ajustes por recorte de estimação e dois LRTs na janela posterior. O campo log_p preserva caudas abaixo da precisão linear. O Overleaf recebeu quatro inclusões e seis figuras e compilou com zero erros e um aviso de altura de cabeçalho. A auditoria matemática depende de autorização posterior.
+Branch coe241-fase1. Corte UTC em 23/08/2025 08:51:33 com 4.960 registros no treino e 2.127 no teste. Foram produzidos 105 ajustes por recorte de estimação e dois LRTs na janela posterior. O campo log_p preserva caudas abaixo da precisão linear. O Overleaf recebeu quatro inclusões e seis figuras e compilou com zero erros e um aviso de altura de cabeçalho. A auditoria posterior está registrada na Fase II.
 
 ### Reprodução em PowerShell
 
@@ -51,12 +53,12 @@ O `main.tex` foi consultado no Overleaf, com recursos em `figuras/` e `MLE/`. A 
 
 ## Estados
 
-Estados disponíveis: Não iniciado, Em desenvolvimento, Implementado — aguardando validação, Em validação, Validado. A matriz avalia a evidência atual, por isso nenhuma linha foi promovida à validação. `OL` significa `main.tex` do projeto existente no Overleaf. IDs servem de referência no plano. Dependências representam condições de execução ou de integração.
+Estados disponíveis: Não iniciado, Em desenvolvimento, Implementado — aguardando validação, Em validação, Validado. `OL` significa `main.tex` do projeto existente no Overleaf. IDs servem de referência no plano. Dependências representam condições de execução ou de integração.
 
 | ID / seção | Requisito | Arquivo responsável | Função/componente | Evidência de implementação | Resultado esperado | Estado atual | Dependências | Pendências |
 |---|---|---|---|---|---|---|---|---|
 | OBJ / 1 | Aplicar e interpretar EDA, MLE, Bayes e comparação | OL | Introdução e discussão | Overleaf, execução local e resultados/manifest.json | Interpretação de todas as etapas | Validado | Dados e resultados | Conferido na Fase II |
-| D01 / 2 | Identificar arquivo e origem M-Lab NDT | README; OL | Entrada e proveniência | Data.py e descrição corrigida no Overleaf | Execução com arquivo identificado e origem registrada | Em validação | CSV fornecido | Confirmar equivalência do arquivo corrigido ao nome do enunciado |
+| D01 / 2 | Identificar arquivo e origem M-Lab NDT | README; OL | Entrada e proveniência | SHA-256 de ndt_tests_corrigido.csv reconferido com o manifesto, 7.087 registros, 13 clientes e 7 servidores | Execução com arquivo identificado e origem registrada | Em validação | CSV fornecido | Falta ndt_tests_tratado.csv para comparar os conteúdos ou uma confirmação de origem da versão corrigida |
 | D02 / 2 | Cinco variáveis, unidades, IDs e horário | EDA.py; OL | load_and_clean_data | Data.py e descrição corrigida no Overleaf | Metadados e limpeza coerentes | Validado | D01 | Conferido na Fase II |
 | E01 / 3.1 | Média, mediana, variância, DP e quantis nas cinco variáveis | EDA.py | compute_series_stats | EDA.py, resultados_eda/ e sete figuras regeneradas | Estatísticas com unidades | Validado | D02 | Conferido na Fase II |
 | E02 / 3.1 | Justificar quantis de rede | OL | EDA | EDA.py, resultados_eda/ e sete figuras regeneradas | Justificativa orientada ao desempenho | Validado | E01 | Conferido na Fase II |
@@ -91,7 +93,7 @@ Estados disponíveis: Não iniciado, Em desenvolvimento, Implementado — aguard
 | R04 / 5.4 MLE | Parametrização, estimativas e diagnóstico | OL | Estimativa de Máxima Verossimilhança | Overleaf main.tex e complementos integrados | Tabelas/figuras rastreáveis a CSVs e PNGs | Validado | M01–M06 | Conferido na Fase II |
 | R05 / 5.4 Bayes | Priors, posteriores e preditivas com momentos | OL | Inferência Bayesiana | Overleaf main.tex e complementos integrados | Fórmulas e tabelas integradas à seção atual | Validado | B01–B06 | Conferido na Fase II |
 | R06 / 5.5 | Discussão MLE vs Bayes, teste, prior, limitações | OL | Discussão e Conclusão da Parte 1 | Overleaf main.tex e complementos integrados | Síntese interpretativa por família | Validado | B05–B06 | Conferido na Fase II |
-| R07 / 5.6 | Uso de IA e link do código | OL | Uso de IA e Link para o Código | Overleaf main.tex e complementos integrados | Ferramentas, uso efetivo e URL pública do código | Em validação | Entrega Parte 1 | Conferir link após publicação autorizada |
+| R07 / 5.6 | Uso de IA e link do código | OL | Uso de IA e Link para o Código | Seção de IA no Overleaf e código público no PR #1 (Bayesian.py) | Ferramentas, uso efetivo e URL pública do código | Validado | Entrega Parte 1 | Disponibilidade verificada no GitHub |
 | T00 / 6, itens 1–3 | Escolher dois clientes ou dois servidores e justificar via EDA | HypothesisTests.py; OL | Seleção homogênea; um teste por métrica | HypothesisTests.lrt, resultados/lrt.csv e testes.tex | Par, direção e contraste pré-especificados | Validado | E03; B03 | Ver limitações do modelo no relatório |
 | TG1 / 6.1.1 | Likelihood Gamma sob H0 | HypothesisTests.py; OL | Taxa comum em k comum | HypothesisTests.lrt, resultados/lrt.csv e testes.tex | LogL conjunta e estimativa k / média conjunta | Validado | T00; M01 | Ver limitações do modelo no relatório |
 | TG2 / 6.1.2 | Likelihood Gamma sob H1 | HypothesisTests.py; OL | Taxas por grupo em mesmo k | HypothesisTests.lrt, resultados/lrt.csv e testes.tex | LogL separada e taxas k / médias respectivas | Validado | TG1 | Ver limitações do modelo no relatório |
@@ -103,4 +105,4 @@ Estados disponíveis: Não iniciado, Em desenvolvimento, Implementado — aguard
 | TN4 / 6.2.4 | W observado, quantil crítico, valor-p e decisão RTT | HypothesisTests.py; OL | LRT Normal | HypothesisTests.lrt, resultados/lrt.csv e testes.tex | W, 1 gl, p, decisão e interpretação | Validado | TN3 | Ver limitações do modelo no relatório |
 | R08 / 6.3.1 | Responder todos os itens dos dois testes | OL | Parte 2 → Teste de Hipótese | Overleaf main.tex e complementos integrados | Dois testes, demonstrações, resultados e decisões | Validado | TG1–TG4; TN1–TN4 | Conferido na Fase II |
 | R09 / 6.3.2 | Discussão e conclusão dos testes, limitações | OL | Parte 2 → Discussão e Conclusão | Overleaf main.tex e complementos integrados | Efeito observado, inferência, seleção e premissas | Validado | R08 | Conferido na Fase II |
-| R10 / 6.3.3 | Uso de IA e link do código na segunda parte | OL | Parte 2 → uso de IA/código | Overleaf main.tex e complementos integrados | Descrição por parte com referência cruzada ou entrada dedicada | Em validação | R07; R08 | Conferir versão no remoto |
+| R10 / 6.3.3 | Uso de IA e link do código na segunda parte | OL | Parte 2 → uso de IA/código | Seção de IA no Overleaf e código público no PR #1 (HypothesisTests.py) | Descrição por parte com referência cruzada ou entrada dedicada | Validado | R07; R08 | Disponibilidade verificada no GitHub |
