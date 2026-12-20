@@ -1,5 +1,8 @@
 """Exporta somente os complementos do main.tex colaborativo."""
+from pathlib import Path
 import hashlib
+import os
+import zipfile
 import json
 import shutil
 import subprocess
@@ -21,9 +24,22 @@ def table(headers, rows):
                       r"\bottomrule\end{tabular}}\end{center}"])
 
 
+def check_source(digest):
+    # A discussão acadêmica descreve exclusivamente a versão fornecida.
+    if digest != "1e31b6d5dcc2c3fb83ed046907c2c9f587f7a4d6de00a6694ec0a887e1c0d353":
+        raise ValueError("Revisar textos e resultados para o novo conjunto de dados")
+
+
+def archive(target, files):
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as bundle:
+        for file in files:
+            bundle.write(file, file.name)
+
+
 def main():
     package.mkdir(exist_ok=True)
     split = json.loads((Data.OUT/"split.json").read_text())
+    check_source(split["sha256"])
     if hashlib.sha256(Data.CSV.read_bytes()).hexdigest() != split["sha256"]:
         raise ValueError("CSV alterado desde a previsão")
     pred = pd.read_csv(Data.OUT/"predictions.csv")
@@ -89,7 +105,7 @@ A cobertura considera o intervalo preditivo central de 95\%.
     bayes += table(["Série", "Unidade", "Teste", "Média prev.", "Média obs.",
                     "Var. prev.", "Var. obs.", r"Cobertura (\%)"], forecasts)
     for entity in ["ALL", "client13", "server07"]:
-        bayes += "\n" + r"\par\includegraphics[width=\linewidth]{coe-" + entity + ".pdf}\n"
+        bayes += "\n" + r"\par\noindent\includegraphics[width=\linewidth]{coe-" + entity + ".pdf}\n"
     (package/"bayes.tex").write_text(bayes, encoding="utf-8")
     (package/"discussao.tex").write_text(r"""
 Na amostra global, as médias posteriores diferem dos MLEs em menos de
@@ -158,7 +174,7 @@ $W>3,84146$, com $p=P(\chi^2_1\ge W)$. A coluna fixa mostra $k$ ou $\sigma^2$.
     tests += table(["Modelo", "A (n)", "B (n)", "Fixo", "Média A", "Média B", "Conjunta",
                     r"$\ell_0$", r"$\ell_1$", "$W$", "$p$"], results)
     tests += r"""
-\includegraphics[width=\linewidth]{coe-lrt.pdf}
+\par\noindent\includegraphics[width=\linewidth]{coe-lrt.pdf}
 \subsection{Discussão e conclusão}
 Rejeitamos ambas as hipóteses ao nível individual de 5\%. A vazão média de A
 caiu para 145,66 Mbps, enquanto B registrou 593,34 Mbps, invertendo a ordem do
@@ -176,20 +192,24 @@ Na Parte 2, auxiliou na formulação dos testes, nos cálculos e na preparação
 das demonstrações. A revisão matemática final permanece pendente.
 Código do projeto: \url{https://github.com/arthurmsen/Projeto-de-Curso-Probest}.
 """, encoding="utf-8")
+    files = [package/name for name in ("bayes.tex", "discussao.tex", "testes.tex", "ia.tex")]
     for folder, names in [("graficos_bayes", ["ALL", "client13", "server07"]),
                           ("graficos_testes", ["lrt"])]:
         for name in names:
             shutil.copyfile(Data.ROOT/folder/f"{name}.pdf", package/f"coe-{name}.pdf")
+            files.append(package/f"coe-{name}.pdf")
     for name in ["client13", "server07"]:
         filename = f"{name}_complemento.png"
-        shutil.copyfile(Data.OUT/"graficos_eda"/filename, package/filename)
+        shutil.copyfile(Path(os.getenv("NDT_PLOTS", Data.ROOT))/"graficos_eda"/filename, package/filename)
+        files.append(package/filename)
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=Data.ROOT, text=True)
     manifest = dict(split=split, revision=revision.strip(),
                     files={f.name: hashlib.sha256(f.read_bytes()).hexdigest()
-                           for f in package.iterdir() if f.is_file()})
+                           for f in files})
     (Data.OUT/"manifest.json").write_text(json.dumps(manifest, indent=2))
-    shutil.make_archive(str(Data.OUT/"overleaf"), "zip", package)
+    archive(Data.OUT/"overleaf.zip", files)
 
 
 if __name__ == "__main__":
     main()
+

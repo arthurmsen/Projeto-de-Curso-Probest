@@ -59,7 +59,16 @@ class LRT(unittest.TestCase):
 
 class Report(unittest.TestCase):
     def test_package(self):
-        from ExportReport import package
-        self.assertTrue((package/"bayes.tex").is_file())
-        self.assertTrue((package/"testes.tex").is_file())
-        self.assertFalse(list(package.rglob("*.csv")))
+        import tempfile
+        import zipfile
+        from pathlib import Path
+        from ExportReport import check_source, archive
+        with self.assertRaises(ValueError):
+            check_source("other")
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root/"private.csv").touch()
+            (root/"bayes.tex").touch()
+            archive(root/"output.zip", [root/"bayes.tex"])
+            with zipfile.ZipFile(root/"output.zip") as bundle:
+                self.assertEqual(bundle.namelist(), ["bayes.tex"])
