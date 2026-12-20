@@ -31,7 +31,7 @@ def posterior(variable, values):
         b = 1 + fit["n_tot"] - fit["x_tot"]
         params = dict(unit="fração", fixed=packets, mle=fit["p_mle"], a=a, b=b,
                       x_tot=fit["x_tot"], n_tot=fit["n_tot"])
-        return params, stats.beta(a, b), stats.betabinom(packets, a, b)
+        return params, stats.beta(float(a), float(b)), stats.betabinom(packets, float(a), float(b))
 
     fit = MLE.fit_gamma_mle(values)
     k = fit["k_mle"]

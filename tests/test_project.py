@@ -42,6 +42,8 @@ class Bayes(unittest.TestCase):
             if "throughput" in variable:
                 self.assertAlmostEqual(first["pred_mean"], first["fixed"]*first["b"]/(first["a"]-1))
             if "loss" in variable:
+                large = b.compare(variable, train[variable].dropna().to_numpy(), x)
+                self.assertGreater(large["post_var"], 0)
                 self.assertAlmostEqual(first["count_var"], first["pred_var"]*1e6)
 
 
