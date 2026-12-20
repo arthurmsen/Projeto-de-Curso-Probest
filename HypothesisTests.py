@@ -14,6 +14,10 @@ def lrt(a, b, family, fixed, alpha=.05):
     if not (len(a) and len(b) and fixed > 0 and 0 < alpha < 1):
         raise ValueError("Amostras, parâmetro comum ou nível inválidos")
     pooled = np.concatenate([a, b])
+    if not np.isfinite(fixed) or not np.isfinite(pooled).all():
+        raise ValueError("Valores não finitos no LRT")
+    if family == "Gamma" and (pooled <= 0).any():
+        raise ValueError("Vazão deve ser positiva")
     mean = pooled.mean()
     if family == "Gamma":
         def parameter(x):

@@ -12,6 +12,8 @@ import matplotlib.pyplot as plt
 
 
 def posterior(variable, values):
+    if variable not in Data.VARIABLES or not np.isfinite(values).all():
+        raise ValueError("Variável desconhecida ou amostra não finita")
     n = len(values)
     if n < 2:
         raise ValueError(f"Treino insuficiente para {variable}")
