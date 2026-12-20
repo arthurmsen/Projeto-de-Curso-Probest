@@ -11,9 +11,14 @@ import MLE
 import matplotlib.pyplot as plt
 
 
-def posterior(variable, values):
+def posterior(variable, values, *, prior=None):
     if variable not in Data.VARIABLES or not np.isfinite(values).all():
         raise ValueError("Variável desconhecida ou amostra não finita")
+    default = (.05, .01) if variable.startswith("rtt") else (1, 1 if variable == "packet_loss_percent" else 100)
+    first, second = default if prior is None else prior
+    if (not np.isfinite([first, second]).all() or second <= 0
+            or (not variable.startswith("rtt") and first <= 0)):
+        raise ValueError("Hiperparâmetros inválidos")
     n = len(values)
     if n < 2:
         raise ValueError(f"Treino insuficiente para {variable}")
@@ -21,31 +26,31 @@ def posterior(variable, values):
         fit = MLE.fit_normal_mle(values)
         variance = fit["sigma2_mle_sec2"]
         mle = fit["mu_mle_sec"]
-        tau2 = 1 / (1 / .01 + n / variance)
-        mu = tau2 * (.05 / .01 + n * mle / variance)
+        tau2 = 1 / (1 / second + n / variance)
+        mu = tau2 * (first / second + n * mle / variance)
         params = dict(unit="s", fixed=variance, mle=mle, mu=mu, tau2=tau2)
         return params, stats.norm(mu, np.sqrt(tau2)), stats.norm(mu, np.sqrt(variance + tau2))
 
     if variable == "packet_loss_percent":
         fit = MLE.fit_binomial_mle(values)
         packets = fit["n_t"]
-        a = 1 + fit["x_tot"]
-        b = 1 + fit["n_tot"] - fit["x_tot"]
+        a = first + fit["x_tot"]
+        b = second + fit["n_tot"] - fit["x_tot"]
         params = dict(unit="fração", fixed=packets, mle=fit["p_mle"], a=a, b=b,
                       x_tot=fit["x_tot"], n_tot=fit["n_tot"])
         return params, stats.beta(float(a), float(b)), stats.betabinom(packets, float(a), float(b))
 
     fit = MLE.fit_gamma_mle(values)
     k = fit["k_mle"]
-    a = 1 + n*k
-    b = 100 + np.sum(values * 1e-6)
+    a = first + n*k
+    b = second + np.sum(values * 1e-6)
     params = dict(unit="Mbps", fixed=k, mle=fit["beta_mle_mbps"], a=a, b=b)
     # Equação 23: Y/b segue BetaPrime(k,a). b é escala da preditiva.
     return params, stats.gamma(a, scale=1/b), stats.betaprime(k, a, scale=b)
 
 
-def compare(variable, train, test=None, ax=None):
-    row, post, pred = posterior(variable, train)
+def compare(variable, train, test=None, ax=None, *, prior=None):
+    row, post, pred = posterior(variable, train, prior=prior)
     low, high = post.interval(.95)
     row.update(n_train=len(train), estimate=post.mean(), post_var=post.var(),
                delta=post.mean()-row["mle"], ci_low=low, ci_high=high)
