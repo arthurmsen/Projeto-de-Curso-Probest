@@ -4,6 +4,10 @@ import pandas as pd
 
 
 class Data(unittest.TestCase):
+    def test_half_even(self):
+        import Data
+        np.testing.assert_equal(Data.loss_counts([.35, .45, .05, .15]), [4, 4, 0, 2])
+
     def test_split(self):
         import Data
         df = pd.DataFrame({"timestamp": [4, 2, 1, 3, 3]})

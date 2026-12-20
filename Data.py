@@ -38,4 +38,4 @@ def loss_counts(percent, packets=1000):
     values = np.asarray(percent, dtype=float)
     if not np.all(np.isfinite(values) & (values >= 0) & (values <= 100)):
         raise ValueError("Perda fora de 0 a 100%")
-    return np.rint(packets*(values/100)).astype(np.int64)
+    return np.rint(values * (packets / 100.0)).astype(np.int64)
