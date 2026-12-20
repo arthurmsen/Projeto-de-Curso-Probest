@@ -29,4 +29,4 @@ $env:NDT_PLOTS = 'resultados'
 | Testes de download | resultados/lrt.csv compara client11 e client13. Para caudas muito pequenas, consultar log_p |
 | Sensibilidade | A opção --supplement executa Temporal.py, Diagnostics.py, PriorSensitivity.py e LrtSensitivity.py. Os CSVs temporal, diagnostics, priors e lrt_sensitivity ficam em resultados |
 
-O Overleaf mantém a versão oficial. A exportação produz trechos LaTeX em resultados/overleaf e resultados/suplemento para revisão junto aos textos dos autores. As tabelas usam booktabs, graphicx e float. A reprodução das análises requer o CSV da disciplina. Consulte [PROGRESSO.md](PROGRESSO.md) para rastrear os requisitos.
+O Overleaf mantém a versão oficial. A exportação produz trechos LaTeX em resultados/overleaf e resultados/suplemento para revisão junto aos textos dos autores. As tabelas usam booktabs, graphicx e float. A reprodução das análises requer o CSV da disciplina.
